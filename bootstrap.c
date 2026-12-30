@@ -35,7 +35,7 @@ static char* const argv[] = {"elfldr.elf", 0};
 
 
 /**
- * We are running inside SceRedisServer, spawn socksrv.elf.
+ * We are running inside SceRemotePlay, spawn socksrv.elf.
  **/
 int
 main() {

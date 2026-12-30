@@ -2,7 +2,7 @@
 This is an ELF loader for PS5 systems that have been jailbroken using either the
 [BD-J ps5-payload-loader][bdj], or the [webkit approached from Specter][webkit].
 Unlike the ELF loaders bundled with those exploits, this one uses the ptrace
-syscall to bootstrap itself into the `SceRedisServer` process, and then launches
+syscall to bootstrap itself into the `SceRemotePlay` process, and then launches
 itself into a new process that keeps running in the background, even when
 playing games. Furthermore, this ELF loader will also resume its execution when
 the PS5 returns from rest mode. Since payloads are executed in induvidual

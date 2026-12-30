@@ -77,7 +77,7 @@ enable_debug_mode(void) {
 
 /**
  * We are running inside a hijacked process,
- * attach to SceRedisServer and run bootstrap.elf.
+ * attach to SceRemotePlay and run bootstrap.elf.
  **/
 int
 main() {
@@ -116,8 +116,8 @@ main() {
     return -1;
   }
 
-  // launch bootstrap.elf inside SceRedisServer
-  if((vpid=elfldr_find_pid("SceRedisServer")) < 0) {
+  // launch bootstrap.elf inside SceRemotePlay
+  if((vpid=elfldr_find_pid("SceRemotePlay")) < 0) {
     LOG_PUTS("elfldr_find_pid failed");
     return -1;
   } else if(elfldr_raise_privileges(mypid)) {

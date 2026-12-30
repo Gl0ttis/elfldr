@@ -308,13 +308,13 @@ on_connection(int fd) {
  **/
 static int
 serve_elfldr(uint16_t port) {
-  struct sockaddr_in srvaddr;
-  struct sockaddr_in cliaddr;
+  struct sockaddr_in6 srvaddr;
+  struct sockaddr_in6 cliaddr;
   socklen_t socklen;
   int connfd;
   int srvfd;
 
-  if((srvfd=socket(AF_INET, SOCK_STREAM, 0)) < 0) {
+  if((srvfd=socket(AF_INET6, SOCK_STREAM, 0)) < 0) {
     LOG_PERROR("socket");
     return -1;
   }
@@ -324,10 +324,15 @@ serve_elfldr(uint16_t port) {
     return -1;
   }
 
+  // dual-stack: accept both IPv4 and IPv6 connections
+  if(setsockopt(srvfd, IPPROTO_IPV6, IPV6_V6ONLY, &(int){0}, sizeof(int)) < 0) {
+    LOG_PERROR("setsockopt IPV6_V6ONLY");
+  }
+
   memset(&srvaddr, 0, sizeof(srvaddr));
-  srvaddr.sin_family = AF_INET;
-  srvaddr.sin_addr.s_addr = htonl(INADDR_ANY);
-  srvaddr.sin_port = htons(port);
+  srvaddr.sin6_family = AF_INET6;
+  srvaddr.sin6_addr = in6addr_any;
+  srvaddr.sin6_port = htons(port);
 
   if(bind(srvfd, (struct sockaddr*)&srvaddr, sizeof(srvaddr)) != 0) {
     LOG_PERROR("bind");
@@ -356,7 +361,8 @@ serve_elfldr(uint16_t port) {
 
 static int
 notify_address(const char* prefix, int port) {
-  char ip[INET_ADDRSTRLEN] = "127.0.0.1";
+  char ip4[INET_ADDRSTRLEN] = "127.0.0.1";
+  char ip6[INET6_ADDRSTRLEN] = "";
   struct ifaddrs *ifaddr;
 
   if(getifaddrs(&ifaddr) == -1) {
@@ -364,13 +370,8 @@ notify_address(const char* prefix, int port) {
     return -1;
   }
 
-  // Enumerate all AF_INET IPs
   for(struct ifaddrs *ifa=ifaddr; ifa!=NULL; ifa=ifa->ifa_next) {
     if(ifa->ifa_addr == NULL) {
-      continue;
-    }
-
-    if(ifa->ifa_addr->sa_family != AF_INET) {
       continue;
     }
 
@@ -379,19 +380,29 @@ notify_address(const char* prefix, int port) {
       continue;
     }
 
-    struct sockaddr_in *in = (struct sockaddr_in*)ifa->ifa_addr;
-    inet_ntop(AF_INET, &(in->sin_addr), ip, sizeof(ip));
-
-    // skip interfaces without an ip
-    if(!strncmp("0.", ip, 2)) {
-      continue;
+    if(ifa->ifa_addr->sa_family == AF_INET) {
+      struct sockaddr_in *in = (struct sockaddr_in*)ifa->ifa_addr;
+      inet_ntop(AF_INET, &(in->sin_addr), ip4, sizeof(ip4));
+      if(!strncmp("0.", ip4, 2)) {
+        continue;
+      }
+    } else if(ifa->ifa_addr->sa_family == AF_INET6) {
+      struct sockaddr_in6 *in6 = (struct sockaddr_in6*)ifa->ifa_addr;
+      // only link-local (fe80::)
+      if(IN6_IS_ADDR_LINKLOCAL(&in6->sin6_addr)) {
+        inet_ntop(AF_INET6, &(in6->sin6_addr), ip6, sizeof(ip6));
+      }
     }
   }
 
   freeifaddrs(ifaddr);
 
-  notify("%s %s:%d", prefix, ip, port);
-  LOG_PRINTF("%s %s:%d\n", prefix, ip, port);
+  notify("%s %s:%d", prefix, ip4, port);
+  LOG_PRINTF("%s %s:%d\n", prefix, ip4, port);
+  if(ip6[0]) {
+    notify("%s [%s%%%s]:%d", prefix, ip6, "eth0", port);
+    LOG_PRINTF("%s [%s]:%d\n", prefix, ip6, port);
+  }
 
   return 0;
 }
